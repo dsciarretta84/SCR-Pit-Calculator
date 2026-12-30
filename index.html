@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sin City Racing — Pit Strategy Calculator</title>
+<meta name="description" content="Pit strategy calculator for Sin City Racing drivers. CSRL (GT7) and CSiRL (iRacing).">
+<style>
+  :root{
+    --lime:#b6ff00; --lime-dim:#7ab800; --red:#ff2a3c; --pink:#ff2ea6; --purple:#a64dff;
+    --bg:#050505; --panel:#101010; --panel2:#171717; --line:#2c2c2c;
+    --text:#f2f2f2; --muted:#a8a8a8; --warn:#ffb300; --bad:#ff2a3c; --good:#b6ff00;
+    --soft:#ff2a3c; --medium:#ffd400; --hard:#e8e8e8;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font-family:"Arial Narrow",Arial,Helvetica,sans-serif;
+    background-image:repeating-linear-gradient(115deg,rgba(182,255,0,.03) 0 2px,transparent 2px 26px);}
+  .checkered{height:14px;background:
+    repeating-conic-gradient(#fff 0% 25%,#000 0% 50%) 0 0/28px 28px;}
+  header{padding:22px 16px 8px;text-align:center;position:relative;overflow:hidden}
+  header .bolt{position:absolute;font-size:64px;color:var(--lime);opacity:.9;font-style:normal}
+  .bolt.l{left:12px;top:6px;transform:rotate(-12deg)} .bolt.r{right:12px;top:6px;transform:rotate(12deg) scaleX(-1)}
+  h1{margin:0;font-style:italic;font-weight:900;letter-spacing:.5px;text-transform:uppercase;
+     font-size:clamp(28px,6vw,52px);line-height:1.02}
+  h1 .scr{color:var(--lime);text-shadow:0 0 18px rgba(182,255,0,.55)}
+  .sub{font-style:italic;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:2px;margin-top:6px;font-size:clamp(11px,2.6vw,15px)}
+  main{max-width:1080px;margin:0 auto;padding:14px 14px 40px}
+  .banner{display:inline-block;background:var(--lime);color:#000;font-style:italic;font-weight:900;
+    text-transform:uppercase;letter-spacing:1px;padding:5px 18px 5px 14px;margin:20px 0 10px;
+    transform:skewX(-14deg);box-shadow:0 0 16px rgba(182,255,0,.35)}
+  .banner span{display:inline-block;transform:skewX(14deg)}
+  .banner::before{content:"// ";color:#000}
+  .panel{background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--lime);
+    padding:14px;margin-bottom:14px;box-shadow:0 0 0 1px #000,0 6px 22px rgba(0,0,0,.6)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+  label{display:block;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:4px}
+  input,select,textarea{width:100%;background:#000;color:var(--text);border:1px solid var(--line);
+    padding:9px 10px;font-size:16px;font-family:inherit;border-radius:2px}
+  input:focus,select:focus,textarea:focus{outline:2px solid var(--lime);outline-offset:0}
+  textarea{min-height:86px;resize:vertical;font-size:14px}
+  .hint{color:var(--muted);font-size:13px;margin-top:6px;line-height:1.45}
+  .comp{border-left:6px solid var(--line);padding-left:10px}
+  .comp.soft{border-color:var(--soft)} .comp.medium{border-color:var(--medium)} .comp.hard{border-color:var(--hard)}
+  .comp h3{margin:0 0 8px;font-style:italic;text-transform:uppercase;letter-spacing:1px}
+  .comp.soft h3{color:var(--soft)} .comp.medium h3{color:var(--medium)} .comp.hard h3{color:var(--hard)}
+  button{background:var(--lime);color:#000;border:0;font-family:inherit;font-style:italic;font-weight:900;
+    text-transform:uppercase;letter-spacing:1px;padding:11px 18px;cursor:pointer;transform:skewX(-10deg)}
+  button:hover{filter:brightness(1.1)}
+  button.ghost{background:#000;color:var(--lime);border:1px solid var(--lime)}
+  button.small{padding:6px 10px;font-size:12px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px}
+  .toggle{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700;text-transform:uppercase;letter-spacing:.5px}
+  .toggle input{width:auto;accent-color:var(--lime);transform:scale(1.3)}
+  .plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+  .plan{background:var(--panel2);border:1px solid var(--line);padding:14px}
+  .plan.best{border-color:var(--lime);box-shadow:0 0 18px rgba(182,255,0,.25)}
+  .plan h3{margin:0 0 4px;font-style:italic;text-transform:uppercase}
+  .plan .total{font-size:30px;font-weight:900;font-style:italic;color:var(--lime)}
+  .plan .delta{color:var(--muted);font-weight:700}
+  .stint{display:grid;grid-template-columns:1fr 74px 34px;gap:6px;margin:6px 0}
+  .bar{display:flex;height:16px;margin:10px 0;border:1px solid #000;overflow:hidden}
+  .bar div{height:100%}
+  .bar .S{background:var(--soft)} .bar .M{background:var(--medium)} .bar .H{background:var(--hard)}
+  .warn{color:var(--warn);font-weight:700;font-size:13.5px;line-height:1.5}
+  .illegal{color:var(--bad);font-weight:900;text-transform:uppercase;letter-spacing:.5px}
+  .legal{color:var(--good);font-weight:900;text-transform:uppercase;letter-spacing:.5px}
+  .fuel{font-size:13.5px;color:var(--muted);line-height:1.55}
+  table{width:100%;border-collapse:collapse;font-size:14.5px}
+  th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left}
+  th{text-transform:uppercase;letter-spacing:1px;font-size:11.5px;color:var(--muted)}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  .avg-out{font-weight:900;font-style:italic;color:var(--lime);font-size:18px}
+  footer{text-align:center;color:var(--muted);font-style:italic;padding:18px 12px 30px;font-size:13.5px}
+  @media (max-width:560px){ .bolt{display:none} .plan .total{font-size:25px} }
+</style>
+</head>
+<body>
+<div class="checkered"></div>
+<header>
+  <span class="bolt l">⚡</span><span class="bolt r">⚡</span>
+  <h1><span class="scr">Sin City Racing</span><br>Pit Strategy Calculator</h1>
+  <div class="sub">CSRL — GT7 &nbsp;•&nbsp; CSiRL — iRacing &nbsp;•&nbsp; One Team</div>
+</header>
+
+<main>
+  <!-- ============ RACE SETUP ============ -->
+  <div class="banner"><span>Race Setup</span></div>
+  <section class="panel">
+    <div class="grid">
+      <div>
+        <label for="raceMode">Race format</label>
+        <select id="raceMode">
+          <option value="laps" selected>Fixed laps</option>
+          <option value="timed">Timed race</option>
+        </select>
+      </div>
+      <div id="lapsWrap">
+        <label for="raceLaps">Race laps</label>
+        <input id="raceLaps" type="number" min="1" max="300" value="16">
+      </div>
+      <div id="timedWrap" hidden>
+        <label for="raceMinutes">Race minutes</label>
+        <input id="raceMinutes" type="number" min="1" max="1440" value="30">
+      </div>
+      <div id="leaderWrap" hidden>
+        <label for="leaderLap">Leader lap time</label>
+        <input id="leaderLap" type="text" value="1:50.5" placeholder="m:ss.mmm">
+      </div>
+      <div>
+        <label for="pitTime">Pit stop time (sec)</label>
+        <input id="pitTime" type="number" min="0" step="0.1" value="42">
+      </div>
+      <div>
+        <label for="fuelPerLap">Fuel use % / lap</label>
+        <input id="fuelPerLap" type="number" min="0.1" step="0.1" value="13">
+      </div>
+      <div>
+        <label for="reqCompound">Required compound</label>
+        <select id="reqCompound">
+          <option value="">None</option>
+          <option value="S">Soft</option>
+          <option value="M">Medium</option>
+          <option value="H" selected>Hard</option>
+        </select>
+      </div>
+      <div>
+        <label for="reqMinLaps">Min laps on required</label>
+        <input id="reqMinLaps" type="number" min="0" max="100" value="2">
+      </div>
+    </div>
+    <div class="row">
+      <span class="toggle"><input type="checkbox" id="reqChange" checked>
+        <label for="reqChange" style="margin:0;color:var(--text)">Compound change required at a stop</label></span>
+    </div>
+    <p class="hint" id="raceSummary"></p>
+    <p class="hint">Timed races: the leader triggers the final lap, so race laps = laps the leader
+      completes inside the time limit, plus one. Use the leader's pace, not yours — if they lap you
+      into an extra lap, your plan still has to cover it.</p>
+  </section>
+
+  <!-- ============ COMPOUNDS ============ -->
+  <div class="banner"><span>Compound Pace</span></div>
+  <section class="panel">
+    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
+      <div class="comp soft">
+        <h3>Soft</h3>
+        <label for="avgS">Average lap</label>
+        <input id="avgS" type="text" value="1:53.636">
+        <label for="maxS" style="margin-top:8px">Max stint laps (fade)</label>
+        <input id="maxS" type="number" min="0" placeholder="—">
+      </div>
+      <div class="comp medium">
+        <h3>Medium</h3>
+        <label for="avgM">Average lap</label>
+        <input id="avgM" type="text" value="1:54.267">
+        <label for="maxM" style="margin-top:8px">Max stint laps (fade)</label>
+        <input id="maxM" type="number" min="0" placeholder="—">
+      </div>
+      <div class="comp hard">
+        <h3>Hard</h3>
+        <label for="avgH">Average lap</label>
+        <input id="avgH" type="text" value="1:57.206">
+        <label for="maxH" style="margin-top:8px">Max stint laps (fade)</label>
+        <input id="maxH" type="number" min="0" placeholder="—">
+      </div>
+    </div>
+    <p class="hint">Lap times as <b>m:ss.mmm</b> or plain seconds. Max stint laps is optional — set it
+      where a compound falls off a cliff in practice and plans that stretch past it get flagged.</p>
+  </section>
+
+  <!-- ============ PRACTICE HELPER ============ -->
+  <div class="banner"><span>Practice Averages</span></div>
+  <section class="panel">
+    <p class="hint" style="margin-top:0">Paste your practice laps, one per line (or comma-separated).
+      Team rule: the <b>out lap (first lap) is excluded</b> and the <b>slowest lap is dropped</b>,
+      then the rest are averaged.</p>
+    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
+      <div class="comp soft"><h3>Soft laps</h3>
+        <textarea id="lapsS" placeholder="2:05.100  ← out lap (excluded)&#10;1:53.236&#10;1:53.339&#10;2:00.335  ← slowest (dropped)&#10;1:52.541&#10;1:55.428"></textarea>
+        <div class="row"><span class="avg-out" id="avgOutS">—</span>
+          <button class="small ghost" data-apply="S">Use as Soft average</button></div>
+      </div>
+      <div class="comp medium"><h3>Medium laps</h3>
+        <textarea id="lapsM" placeholder="Out lap first, then flying laps…"></textarea>
+        <div class="row"><span class="avg-out" id="avgOutM">—</span>
+          <button class="small ghost" data-apply="M">Use as Medium average</button></div>
+      </div>
+      <div class="comp hard"><h3>Hard laps</h3>
+        <textarea id="lapsH" placeholder="Out lap first, then flying laps…"></textarea>
+        <div class="row"><span class="avg-out" id="avgOutH">—</span>
+          <button class="small ghost" data-apply="H">Use as Hard average</button></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ CANDIDATE PLANS ============ -->
+  <div class="banner"><span>Candidate Plans</span></div>
+  <section>
+    <div class="plans" id="plans"></div>
+    <div class="row">
+      <button id="addPlan" class="ghost">+ Add plan</button>
+      <button id="autoGen">⚡ Auto-generate best 1 &amp; 2-stop plans</button>
+    </div>
+    <p class="hint">Preloaded example: Monday Night Mayhem Round 7 — Viper GTS '13 at Daytona Road
+      Course. Option B (Soft 6 / Hard 3 / Medium 7) vs Option A (Hards home). Edit any stint,
+      add your own, or let the auto-generator search every legal 1-stop and 2-stop split.</p>
+    <div id="autoResults"></div>
+  </section>
+
+  <div class="banner"><span>Team Rules</span></div>
+  <section class="panel">
+    <p class="hint" style="margin-top:0;line-height:1.7">
+      1. Build the plan from <b>your</b> practice numbers — averages with the out lap excluded and the
+      slowest lap dropped.<br>
+      2. Check the required compound, minimum laps, and compound-change rule for <b>this</b> round —
+      never carry settings over from another series.<br>
+      3. Timed race? Plan for the leader's lap count, including the final lap they trigger.<br>
+      4. Compare plans with a teammate before lock-in — don't pit on the same lap as the car
+      you're racing if you can help it.<br>
+      5. A plan that's 1s quicker on averages but ignores tyre fade isn't quicker. Set max stint
+      laps where the compound dies.</p>
+  </section>
+</main>
+
+<div class="checkered"></div>
+<footer>Sin City Racing — CSRL (GT7) • CSiRL (iRacing). Built for the team. See you at the track. ⚡</footer>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const NAMES = {S:"Soft", M:"Medium", H:"Hard"};
+
+/* ---------- time parsing / formatting ---------- */
+function parseTime(str){
+  if(str == null) return NaN;
+  str = String(str).trim();
+  if(!str) return NaN;
+  if(str.includes(":")){
+    const parts = str.split(":").map(Number);
+    if(parts.some(isNaN)) return NaN;
+    return parts.reduce((acc,p)=>acc*60+p,0);
+  }
+  const n = Number(str);
+  return isNaN(n) ? NaN : n;
+}
+function fmt(sec){
+  if(!isFinite(sec)) return "—";
+  const m = Math.floor(sec/60), s = sec - m*60;
+  return m + ":" + s.toFixed(3).padStart(6,"0");
+}
+function fmtDelta(sec){
+  if(!isFinite(sec)) return "";
+  return (sec>=0?"+":"−") + Math.abs(sec).toFixed(3) + "s";
+}
+
+/* ---------- inputs ---------- */
+function raceLaps(){
+  if($("raceMode").value === "timed"){
+    const mins = Number($("raceMinutes").value) || 0;
+    const leader = parseTime($("leaderLap").value);
+    if(!mins || !leader) return 0;
+    return Math.floor(mins*60/leader) + 1;   // leader triggers final lap
+  }
+  return Math.max(0, Math.floor(Number($("raceLaps").value)||0));
+}
+function settings(){
+  const fuel = Number($("fuelPerLap").value) || 0;
+  return {
+    laps: raceLaps(),
+    pit: Number($("pitTime").value) || 0,
+    fuelPerLap: fuel,
+    tankLaps: fuel > 0 ? 100/fuel : Infinity,
+    req: $("reqCompound").value,
+    reqMin: Math.max(0, Math.floor(Number($("reqMinLaps").value)||0)),
+    reqChange: $("reqChange").checked,
+    avg: {S:parseTime($("avgS").value), M:parseTime($("avgM").value), H:parseTime($("avgH").value)},
+    maxStint: {S:Number($("maxS").value)||0, M:Number($("maxM").value)||0, H:Number($("maxH").value)||0}
+  };
+}
+
+/* ---------- plan evaluation ---------- */
+function evaluate(stints, cfg){
+  const warnings = [];
+  const totalLaps = stints.reduce((a,s)=>a+s.laps,0);
+  const stops = Math.max(0, stints.length-1);
+  let time = stops * cfg.pit;
+  const byCompound = {S:0,M:0,H:0};
+  stints.forEach((s,i)=>{
+    time += s.laps * (cfg.avg[s.compound]||0);
+    byCompound[s.compound] += s.laps;
+    if(s.laps > cfg.tankLaps)
+      warnings.push("Stint "+(i+1)+" ("+NAMES[s.compound]+" "+s.laps+" laps) exceeds tank range (~"+
+        cfg.tankLaps.toFixed(1)+" laps) — you'll run dry.");
+    const max = cfg.maxStint[s.compound];
+    if(max && s.laps > max)
+      warnings.push("Stint "+(i+1)+" stretches "+NAMES[s.compound]+"s to "+s.laps+
+        " laps, past your "+max+"-lap fade limit.");
+    if(i>0 && s.compound === stints[i-1].compound)
+      warnings.push("Stops "+i+" keeps the same compound ("+NAMES[s.compound]+") — merge those stints or change tyres.");
+  });
+  if(totalLaps !== cfg.laps)
+    warnings.push("Plan covers "+totalLaps+" laps but the race is "+cfg.laps+".");
+  if(cfg.req && byCompound[cfg.req] < cfg.reqMin)
+    warnings.push("Required compound not satisfied: only "+byCompound[cfg.req]+" lap(s) on "+
+      NAMES[cfg.req]+", minimum is "+cfg.reqMin+".");
+  const compoundsUsed = Object.keys(byCompound).filter(c=>byCompound[c]>0);
+  if(cfg.reqChange && compoundsUsed.length < 2)
+    warnings.push("Compound change required — this plan runs one compound all race.");
+  if(stints.some(s=>!cfg.avg[s.compound]))
+    warnings.push("Missing average lap time for a compound in this plan.");
+
+  // fuel: start full, show fill-to % at each stop
+  const fills = [];
+  let fuel = 100;
+  stints.forEach((s,i)=>{
+    fuel -= s.laps * cfg.fuelPerLap;
+    if(i < stints.length-1){
+      const needNext = stints[i+1].laps * cfg.fuelPerLap;
+      const fillTo = Math.min(100, Math.max(fuel, needNext));
+      fills.push({stop:i+1, arrive:Math.max(0,fuel), fillTo:fillTo, add:Math.max(0,fillTo-fuel)});
+      fuel = fillTo;
+    }
+  });
+  return {time, totalLaps, stops, warnings, fills, byCompound,
+          legal: warnings.length===0};
+}
+
+/* ---------- candidate plans UI ---------- */
+let plans = [
+  {name:"Option B — Hards middle (locked R7)", stints:[{compound:"S",laps:6},{compound:"H",laps:3},{compound:"M",laps:7}]},
+  {name:"Option A — Hards home",               stints:[{compound:"S",laps:6},{compound:"M",laps:7},{compound:"H",laps:3}]},
+  {name:"Your plan",                            stints:[{compound:"S",laps:7},{compound:"H",laps:2},{compound:"S",laps:7}]}
+];
+
+function renderPlans(){
+  const cfg = settings();
+  const results = plans.map(p=>evaluate(p.stints,cfg));
+  const legalTimes = results.filter(r=>r.legal).map(r=>r.time);
+  const best = legalTimes.length ? Math.min(...legalTimes) : Math.min(...results.map(r=>r.time));
+  const wrap = $("plans");
+  wrap.innerHTML = "";
+  plans.forEach((plan,pi)=>{
+    const r = results[pi];
+    const card = document.createElement("div");
+    card.className = "plan" + (r.legal && r.time===best ? " best" : "");
+    let html = "<h3>"+escapeHtml(plan.name)+"</h3>";
+    html += '<div class="total">'+fmt(r.time)+'</div>';
+    html += '<div class="delta">'+(r.time===best ? "★ quickest legal plan" : fmtDelta(r.time-best)+" vs best")+
+            " • "+r.stops+" stop"+(r.stops===1?"":"s")+" • "+r.totalLaps+" laps</div>";
+    html += '<div class="bar">'+plan.stints.map(s=>
+      '<div class="'+s.compound+'" style="flex:'+Math.max(s.laps,0.01)+'" title="'+NAMES[s.compound]+" "+s.laps+'"></div>').join("")+"</div>";
+    plan.stints.forEach((s,si)=>{
+      html += '<div class="stint">'+
+        '<select data-plan="'+pi+'" data-stint="'+si+'" data-field="compound">'+
+          ["S","M","H"].map(c=>'<option value="'+c+'"'+(c===s.compound?" selected":"")+'>'+NAMES[c]+'</option>').join("")+
+        '</select>'+
+        '<input type="number" min="1" max="300" value="'+s.laps+'" data-plan="'+pi+'" data-stint="'+si+'" data-field="laps" aria-label="Stint laps">'+
+        '<button class="small ghost" data-remove="'+pi+":"+si+'" title="Remove stint">✕</button></div>';
+    });
+    html += '<div class="row"><button class="small ghost" data-addstint="'+pi+'">+ Stint</button>'+
+            '<button class="small ghost" data-removeplan="'+pi+'">Remove plan</button></div>';
+    html += r.legal ? '<p class="legal">✓ Legal</p>'
+                    : '<p class="illegal">✗ Illegal / check warnings</p>';
+    if(r.warnings.length)
+      html += '<div class="warn">'+r.warnings.map(w=>"⚠ "+escapeHtml(w)).join("<br>")+"</div>";
+    if(r.fills.length)
+      html += '<p class="fuel">'+r.fills.map(f=>
+        "Stop "+f.stop+": arrive ~"+f.arrive.toFixed(0)+"% fuel → fill to <b>"+f.fillTo.toFixed(0)+
+        "%</b> (add ~"+f.add.toFixed(0)+"%)").join("<br>")+"</p>";
+    card.innerHTML = html;
+    wrap.appendChild(card);
+  });
+  wrap.querySelectorAll("select[data-field],input[data-field]").forEach(el=>{
+    el.addEventListener("input",()=>{
+      const p = plans[+el.dataset.plan], s = p.stints[+el.dataset.stint];
+      if(el.dataset.field==="compound") s.compound = el.value;
+      else s.laps = Math.max(0, Math.floor(Number(el.value)||0));
+      renderPlans(); renderSummary();
+    });
+  });
+  wrap.querySelectorAll("[data-addstint]").forEach(b=>b.addEventListener("click",()=>{
+    plans[+b.dataset.addstint].stints.push({compound:"M",laps:5}); renderPlans();
+  }));
+  wrap.querySelectorAll("[data-remove]").forEach(b=>b.addEventListener("click",()=>{
+    const [pi,si] = b.dataset.remove.split(":").map(Number);
+    if(plans[pi].stints.length>1) plans[pi].stints.splice(si,1);
+    renderPlans();
+  }));
+  wrap.querySelectorAll("[data-removeplan]").forEach(b=>b.addEventListener("click",()=>{
+    plans.splice(+b.dataset.removeplan,1); renderPlans();
+  }));
+}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+
+$("addPlan").addEventListener("click",()=>{
+  plans.push({name:"Plan "+(plans.length+1), stints:[{compound:"M",laps:8},{compound:"S",laps:8}]});
+  renderPlans();
+});
+
+/* ---------- auto-generate ---------- */
+function autoGenerate(){
+  const cfg = settings();
+  const out = $("autoResults");
+  if(!cfg.laps){ out.innerHTML = '<p class="warn">Set the race laps first.</p>'; return; }
+  const compounds = ["S","M","H"].filter(c=>cfg.avg[c]>0);
+  const found = [];
+  function consider(stints){
+    const r = evaluate(stints,cfg);
+    if(r.legal) found.push({stints:stints.map(s=>({...s})), time:r.time});
+  }
+  // 1-stop: every compound pair, every split
+  for(const a of compounds) for(const b of compounds){
+    if(a===b) continue;
+    for(let x=1;x<cfg.laps;x++)
+      consider([{compound:a,laps:x},{compound:b,laps:cfg.laps-x}]);
+  }
+  // 2-stop: every sequence with a change at each stop, every split
+  for(const a of compounds) for(const b of compounds) for(const c of compounds){
+    if(a===b || b===c) continue;
+    for(let x=1;x<cfg.laps-1;x++) for(let y=1;y<cfg.laps-x;y++)
+      consider([{compound:a,laps:x},{compound:b,laps:y},{compound:c,laps:cfg.laps-x-y}]);
+  }
+  found.sort((p,q)=>p.time-q.time);
+  // de-dupe identical compound sequences, keep quickest of each, top 6
+  const seen = new Set(), top = [];
+  for(const f of found){
+    const key = f.stints.map(s=>s.compound).join("-");
+    if(seen.has(key)) continue;
+    seen.add(key); top.push(f);
+    if(top.length>=6) break;
+  }
+  if(!top.length){
+    out.innerHTML = '<div class="panel"><p class="warn">No legal 1-stop or 2-stop plan exists with these settings. '+
+      'Check tank range, required compound, and fade limits — you may need 3 stops or a longer tank stint.</p></div>';
+    return;
+  }
+  let html = '<div class="banner"><span>Auto-Generated — Quickest Legal Plans</span></div><section class="panel"><table>'+
+    '<tr><th>#</th><th>Plan</th><th class="num">Stops</th><th class="num">Total time</th><th class="num">Gap</th><th></th></tr>';
+  top.forEach((f,i)=>{
+    html += "<tr><td>"+(i+1)+"</td><td>"+
+      f.stints.map(s=>NAMES[s.compound]+" "+s.laps).join(" → ")+
+      '</td><td class="num">'+(f.stints.length-1)+'</td><td class="num">'+fmt(f.time)+
+      '</td><td class="num">'+(i===0?"—":fmtDelta(f.time-top[0].time))+
+      '</td><td><button class="small ghost" data-load="'+i+'">Load as candidate</button></td></tr>';
+  });
+  html += "</table><p class='hint'>Ranked on your averages including stop time. Fade is only accounted for "+
+          "where you set max stint laps — a soft-tyre plan that looks quickest can still die late in the stint.</p></section>";
+  out.innerHTML = html;
+  out.querySelectorAll("[data-load]").forEach(b=>b.addEventListener("click",()=>{
+    const f = top[+b.dataset.load];
+    plans.push({name:"Auto: "+f.stints.map(s=>s.compound+s.laps).join("/"),
+                stints:f.stints.map(s=>({...s}))});
+    renderPlans();
+    window.scrollTo({top:$("plans").offsetTop-20,behavior:"smooth"});
+  }));
+}
+$("autoGen").addEventListener("click",autoGenerate);
+
+/* ---------- practice averages ---------- */
+function practiceAverage(text){
+  const laps = String(text).split(/[\n,;]+/).map(t=>parseTime(t)).filter(t=>isFinite(t)&&t>0);
+  if(laps.length < 3) return null;              // need out lap + at least 2 flying
+  const flying = laps.slice(1);                 // exclude out lap
+  const slowest = Math.max(...flying);
+  const kept = flying.slice();
+  kept.splice(kept.indexOf(slowest),1);         // drop slowest
+  if(!kept.length) return null;
+  return {avg: kept.reduce((a,b)=>a+b,0)/kept.length, kept:kept.length, dropped:slowest};
+}
+function renderPractice(){
+  ["S","M","H"].forEach(c=>{
+    const r = practiceAverage($("laps"+c).value);
+    $("avgOut"+c).textContent = r
+      ? fmt(r.avg)+"  ("+r.kept+" laps kept, dropped "+fmt(r.dropped)+")"
+      : "—";
+  });
+}
+document.querySelectorAll("[data-apply]").forEach(b=>b.addEventListener("click",()=>{
+  const c = b.dataset.apply, r = practiceAverage($("laps"+c).value);
+  if(r){ $("avg"+c).value = fmt(r.avg); renderPlans(); }
+}));
+["lapsS","lapsM","lapsH"].forEach(id=>$(id).addEventListener("input",renderPractice));
+
+/* ---------- summary + wiring ---------- */
+function renderSummary(){
+  const cfg = settings();
+  const mode = $("raceMode").value;
+  $("lapsWrap").hidden = mode!=="laps";
+  $("timedWrap").hidden = mode!=="timed";
+  $("leaderWrap").hidden = mode!=="timed";
+  let txt = "Race distance: <b>"+cfg.laps+" laps</b> • Tank range ~<b>"+
+    (isFinite(cfg.tankLaps)?cfg.tankLaps.toFixed(1):"∞")+" laps</b> at "+cfg.fuelPerLap+"%/lap"+
+    " • Stop "+cfg.pit+"s";
+  if(cfg.req) txt += " • Required: "+NAMES[cfg.req]+" × "+cfg.reqMin+" laps min";
+  if(cfg.reqChange) txt += " • Compound change required";
+  $("raceSummary").innerHTML = txt;
+}
+["raceMode","raceLaps","raceMinutes","leaderLap","pitTime","fuelPerLap","reqCompound","reqMinLaps",
+ "reqChange","avgS","avgM","avgH","maxS","maxM","maxH"].forEach(id=>{
+  $(id).addEventListener("input",()=>{renderSummary();renderPlans();});
+});
+
+renderSummary(); renderPlans(); renderPractice();
+</script>
+</body>
+</html>
